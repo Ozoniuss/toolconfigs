@@ -1,0 +1,92 @@
+sudo dnf install v4l-utils guvcview
+sudo dnf install qv4l2
+qv4l2 -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0
+v4l2-ctl -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 --list-ctrls-menus
+
+
+# check power setting, disable usb autosuspend
+USB_DEVICE=$(realpath "/sys/class/video4linux/$(basename "$(realpath /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0)")/device/..")
+echo "$USB_DEVICE"
+cat "$USB_DEVICE/power/control"
+# auto
+echo on | sudo tee "$USB_DEVICE/power/control"
+cat "$USB_DEVICE/power/control"
+
+# store permanently
+echo 'ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="046d", ATTR{idProduct}=="08e5", TEST=="power/control", ATTR{power/control}="on"' | sudo tee /etc/udev/rules.d/99-logitech-webcam.rules
+sudo udevadm control --reload-rules
+
+# Correct power line frequency
+v4l2-ctl -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 -c power_line_frequency=1
+
+# Prevent FPS drops
+v4l2-ctl -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 -c exposure_dynamic_framerate=0
+
+# Set manual exposure to 1/50 second
+v4l2-ctl -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 -c auto_exposure=1
+v4l2-ctl -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 -c exposure_time_absolute=200
+
+# Reduce image processing
+v4l2-ctl -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 -c sharpness=100
+v4l2-ctl -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 -c gain=0
+
+# Set manual white balance
+v4l2-ctl -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 -c white_balance_automatic=0
+v4l2-ctl -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 -c white_balance_temperature=5000
+
+
+#!/usr/bin/env bash
+set -e
+
+DEVICE=/dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0
+
+v4l2-ctl -d "$DEVICE" \
+    -c auto_exposure=1 \
+    -c exposure_dynamic_framerate=0 \
+    -c white_balance_automatic=0 \
+    -c focus_automatic_continuous=0
+
+v4l2-ctl -d "$DEVICE" \
+    -c brightness=128 \
+    -c contrast=128 \
+    -c saturation=128 \
+    -c gain=35 \
+    -c power_line_frequency=1 \
+    -c white_balance_temperature=3600 \
+    -c sharpness=100 \
+    -c backlight_compensation=0 \
+    -c exposure_time_absolute=156 \
+    -c focus_absolute=40 \
+    -c zoom_absolute=100
+
+# point OBS's camera source at the C920 by its stable path (run with OBS closed)
+obs_cfg=~/.var/app/com.obsproject.Studio/config/obs-studio
+scene_file="$obs_cfg/basic/scenes/$(sed -n 's/^SceneCollectionFile=//p' "$obs_cfg/user.ini")"
+sed -i 's#"device_id": *"/dev/video[0-9]*"#"device_id": "/dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0"#' "$scene_file"
+grep -o '"device_id": *"/dev/[^"]*"' "$scene_file"
+
+# split a stacked OBS recording (2560x2520) into screen, camera and audio files next to the original
+in="$HOME/recording.mp4"
+base="${in%.*}"
+ffmpeg -i "$in" \
+  -filter_complex "[0:v]split=2[a][b];[a]crop=2560:1440:0:0[screen];[b]crop=1920:1080:0:1440[cam]" \
+  -map "[screen]" -c:v h264_nvenc -preset p7 -tune hq -rc vbr -cq 16 -b:v 0 "${base}_screen.mp4" \
+  -map "[cam]"    -c:v h264_nvenc -preset p7 -tune hq -rc vbr -cq 16 -b:v 0 "${base}_cam.mp4" \
+  -map 0:a -c:a copy "${base}_audio.m4a"
+
+# flush recordings to disk every 5s while recording, so a crash loses at most ~5s
+while sleep 5; do sync -f ~; done
+
+# simulate a power loss: immediate reboot without syncing or unmounting (save other work first)
+echo b | sudo tee /proc/sysrq-trigger
+
+# fix a recording cut off by a crash: rebuild the index and drop the broken tail, no re-encoding
+in="$HOME/recording.mp4"
+ffmpeg -i "$in" -c copy "${in%.*}_fixed.mp4"
+
+# apply the C920 image settings automatically on boot and replug (OBS doesn't apply them on startup)
+sudo cp 99-logitech-webcam.rules /etc/udev/rules.d/99-logitech-webcam.rules
+sudo udevadm control --reload-rules
+
+# check after replugging the camera or rebooting
+v4l2-ctl -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 --list-ctrls | grep -E 'auto|exposure|focus|white|power|gain'
