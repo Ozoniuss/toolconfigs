@@ -1,0 +1,105 @@
+RECORDING + EDITING WORKFLOW
+============================
+
+One-time setup (laptop, Fedora, OBS Flatpak 33)
+-----------------------------------------------
+1. Camera settings on connect
+   sudo cp 99-logitech-webcam.rules /etc/udev/rules.d/99-logitech-webcam.rules
+   sudo udevadm control --reload-rules
+   sudo udevadm trigger --action=add --subsystem-match=video4linux
+   check: v4l2-ctl -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 --list-ctrls
+
+2. OBS camera source uses the stable path
+   /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0  (see camera.txt, run with OBS closed)
+   Never pick a /dev/videoN entry from the Device dropdown.
+   Properties: 1920x1080, MJPG, 30 fps.
+
+3. OBS Settings -> Video
+   Base (Canvas): 2560x2520
+   Output (Scaled): 2560x2520
+   FPS: 30
+   Advanced -> Color Range: Partial, Color Space: Rec. 709, Format: NV12
+
+4. OBS Settings -> Output (Simple)
+   Recording Quality: Indistinguishable Quality, Large File Size
+   Recording Format: Hybrid MP4
+   Encoder: Hardware (NVENC, H.264)
+   Audio bitrate: 192
+   Recording path: pick a folder for recordings
+
+5. OBS Settings -> Audio
+   Global Desktop Audio: Disabled
+   Global Mic/Auxiliary Audio: Disabled
+
+6. Scene "Coding" layout (Edit Transform, Ctrl+E, alignment Top Left)
+   Screen Capture (PipeWire): position 0,0     size 2560x1440
+   Video Capture Device:      position 0,1440  size 1920x1080
+   Lock both sources.
+
+7. Mic (MOTU M2, Audio Input Capture PipeWire/PulseAudio)
+   Edit -> Advanced Audio Properties -> Mono: on
+
+
+Every recording
+---------------
+1. Start the sync loop in a terminal (limits crash loss to ~5s):
+   while sleep 5; do sync -f ~; done
+2. Clap once on camera at the start (visual + audio sync marker).
+3. Record, stop normally when done.
+4. If the laptop crashed mid-recording, rewrap the file first:
+   ffmpeg -i "$in" -c copy "${in%.*}_fixed.mp4"   (then use the _fixed file below)
+
+
+Split the recording (laptop or Windows)
+---------------------------------------
+in="/path/to/recording.mp4"
+base="${in%.*}"
+ffmpeg -i "$in" \
+  -filter_complex "[0:v]split=2[a][b];[a]crop=2560:1440:0:0[screen];[b]crop=1920:1080:0:1440[cam]" \
+  -map "[screen]" -c:v h264_nvenc -preset p7 -tune hq -rc vbr -cq 16 -b:v 0 "${base}_screen.mp4" \
+  -map "[cam]"    -c:v h264_nvenc -preset p7 -tune hq -rc vbr -cq 16 -b:v 0 "${base}_cam.mp4" \
+  -map 0:a -c:a copy "${base}_audio.m4a"
+
+Outputs (next to the original, original untouched):
+  <name>_screen.mp4   2560x1440, video only
+  <name>_cam.mp4      1920x1080, video only
+  <name>_audio.m4a    mic, audio only
+
+Copy them to the Windows machine, one folder per video:
+  <video-name>/
+    <name>_screen.mp4
+    <name>_cam.mp4
+    <name>_audio.m4a
+    music/
+
+
+Editing (DaVinci Resolve free, Windows)
+---------------------------------------
+One-time template project:
+  - Project settings: timeline 2560x1440, 30 fps
+  - Bins: Footage, Music
+  - Audio track "Mic": Compressor + Limiter (-1 dB) on the track (Fairlight)
+  - Audio track "Music": ducked under Mic (sidechain / ducking)
+  - Render preset "YouTube 1440p":
+      2560x1440, 30 fps, AV1 or H.264, 25-40 Mbps (AV1) / 30-50 Mbps (H.264),
+      Rec. 709 limited, AAC 48 kHz stereo 320-384 kbps, MP4
+
+Per video (target: under 1 hour):
+  1. New project from the template (or duplicate the template project).
+  2. Import the video folder.
+  3. Select screen, cam and audio -> Create New Multicam Clip, sync by In point.
+  4. Cut page: play through, blade out unused parts, click angles to switch
+     between screen and cam. Every cut keeps all angles and the mic in sync.
+  5. Add zooms (Inspector transform keyframes / Dynamic Zoom).
+  6. Drop background music on the Music track.
+  7. If scrubbing is slow: Generate Optimized Media.
+  8. Render with the "YouTube 1440p" preset.
+
+PiP (cam in a corner over the screen): not set up yet. Plan is to generate a
+third angle <name>_pip.mp4 with ffmpeg once the corner and size are decided.
+
+
+Upload (YouTube)
+----------------
+- Account must be verified to upload videos longer than 15 minutes.
+- Upload as unlisted/scheduled, publish once the 1440p version has processed.
