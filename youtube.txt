@@ -1,0 +1,73 @@
+Here's the setup:
+
+- My raw files are in the youtube folder on desktop;
+- My indications are in a folder called toolconfigs on desktop (see youtube.txt)
+
+I want to produce youtube videos of solving advent of code.
+Videos should not really be longer than 20 minutes.
+I will start with a raw video file, located in the advent-of-code folder inside the youtube folder.
+The video file contains a 2K recording of my monitor at the top of the canvas, then a full HD recording of my face on the lower part of the canvas. It will also contain the audio.
+See camera.txt inside toolconfigs to understand how it was recorded. See below for all my OBS settings.
+
+Most of my work will be cutting, and switching between a coding view, a view with only my face, and a view with both the screen and my face below. I may do simple transitions in between, or add some audio effects. I will also speed up quite a few parts.
+
+I will have some audio files I can use inside the audio folder within the youtube folder.
+
+I will not really do any color grading or advanced features (only if it's really needed).
+
+
+OBS settings (OBS Studio 33.0.3 Flatpak, profile "Untitled", scene collection "Untitled", scene "Coding")
+==========================================================================================================
+
+Video (Settings -> Video)
+- Base (canvas) resolution: 2560x2520
+- Output (scaled) resolution: 2560x2520 (no scaling)
+- FPS: 30 (common value)
+- Downscale filter: bicubic (unused, no scaling)
+
+Advanced (Settings -> Advanced -> Video)
+- Color format: NV12
+- Color space: Rec. 709
+- Color range: Partial (limited)
+
+Output (Settings -> Output, Simple mode)
+- Recording path: /home/ozoniuss
+- Filename format: %CCYY-%MM-%DD %hh-%mm-%ss  (e.g. 2026-11-26 22-37-37.mp4)
+- Recording quality: Indistinguishable Quality, Large File Size
+- Recording format: Hybrid MP4 (.mp4), stays playable after a crash
+- Video encoder: NVIDIA NVENC H.264
+  - resulting encoder settings: CQP 16, preset P5, tuning high quality, profile high,
+    2 B-frames, keyframe every 250 frames (~8.3 s at 30 fps)
+- Audio: AAC 48 kHz, 192 kbps in the file, track 1 only
+
+Audio (Settings -> Audio)
+- Sample rate: 48 kHz, channels: stereo
+- Global Desktop Audio: disabled
+- Global Mic/Auxiliary Audio: disabled
+- Monitoring device: default
+
+Sources in scene "Coding" (top to bottom = front to back), all locked
+1. Audio Input Capture (PulseAudio)
+   - device: MOTU M2 (alsa_input.usb-MOTU_M2_M2AE03FES5-00.Direct__Direct__source)
+   - Mono: on (Advanced Audio Properties)
+   - volume 0 dB, not muted, all tracks, monitoring off, no filters
+2. Video Capture Device (V4L2), Logitech C920
+   - device: /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 (stable path, not /dev/videoN)
+   - 1920x1080, MJPG, 30 fps, color range auto
+   - transform: position 0,1440, scale 1.0 (1920x1080), alignment top left, no crop
+   - image controls saved in OBS (white balance 3600 K, exposure 200, focus 35, ...) are NOT
+     applied by OBS on startup; the real values come from 99-logitech-webcam.rules
+     (exposure 156, focus 40, white balance 3600 K, gain 35, 50 Hz)
+   - auto-reset on timeout: off, frames until timeout: 5 (defaults)
+3. Screen Capture (PipeWire)
+   - full monitor, 2560x1440
+   - transform: position 0,0, scale 1.0 (2560x1440), alignment top left, no crop
+
+Resulting canvas
+  y=0     +------------------------------+
+          | screen 2560x1440             |
+  y=1440  +-----------------------+------+
+          | camera 1920x1080      | black|
+  y=2520  +-----------------------+------+
+
+Scene transition: Fade, 300 ms
