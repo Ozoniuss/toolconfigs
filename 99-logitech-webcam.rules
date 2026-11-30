@@ -3,4 +3,4 @@ ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="046d", ATTR{idProduct}=="08e5"
 # auto modes must be turned off first, otherwise the camera ignores the manual values
 ACTION=="add", SUBSYSTEM=="video4linux", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="08e5", ATTR{index}=="0", \
   RUN+="/usr/bin/v4l2-ctl -d $devnode -c auto_exposure=1 -c exposure_dynamic_framerate=0 -c white_balance_automatic=0 -c focus_automatic_continuous=0", \
-  RUN+="/usr/bin/v4l2-ctl -d $devnode -c brightness=128 -c contrast=128 -c saturation=128 -c gain=35 -c power_line_frequency=1 -c white_balance_temperature=3600 -c sharpness=100 -c backlight_compensation=0 -c exposure_time_absolute=156 -c focus_absolute=40 -c zoom_absolute=100"
+  RUN+="/usr/bin/v4l2-ctl -d $devnode -c brightness=128 -c contrast=128 -c saturation=128 -c gain=25 -c power_line_frequency=1 -c white_balance_temperature=3900 -c sharpness=100 -c backlight_compensation=0 -c exposure_time_absolute=156 -c focus_absolute=30 -c zoom_absolute=100"

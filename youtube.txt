@@ -16,6 +16,18 @@ I will have some audio files I can use inside the audio folder within the youtub
 I will not really do any color grading or advanced features (only if it's really needed).
 
 
+
+==========================================================================================================
+zoom in browser: at least 200%
+vscode: 3x zoom plus 16 font size
+ghostty: about 8 times zoom
+
+turn off fans: 
+
+echo 0 | sudo tee /sys/devices/system/cpu/cpufreq/boost
+turn on power saving profile
+
+
 OBS settings (OBS Studio 33.0.3 Flatpak, profile "Untitled", scene collection "Untitled", scene "Coding")
 ==========================================================================================================
 
@@ -57,7 +69,7 @@ Sources in scene "Coding" (top to bottom = front to back), all locked
    - transform: position 0,1440, scale 1.0 (1920x1080), alignment top left, no crop
    - image controls saved in OBS (white balance 3600 K, exposure 200, focus 35, ...) are NOT
      applied by OBS on startup; the real values come from 99-logitech-webcam.rules
-     (exposure 156, focus 40, white balance 3600 K, gain 35, 50 Hz)
+     (exposure 156, focus 30, white balance 3900 K, gain 25, 50 Hz)
    - auto-reset on timeout: off, frames until timeout: 5 (defaults)
 3. Screen Capture (PipeWire)
    - full monitor, 2560x1440

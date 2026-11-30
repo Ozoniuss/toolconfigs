@@ -50,13 +50,13 @@ v4l2-ctl -d "$DEVICE" \
     -c brightness=128 \
     -c contrast=128 \
     -c saturation=128 \
-    -c gain=35 \
+    -c gain=25 \
     -c power_line_frequency=1 \
-    -c white_balance_temperature=3600 \
+    -c white_balance_temperature=3900 \
     -c sharpness=100 \
     -c backlight_compensation=0 \
     -c exposure_time_absolute=156 \
-    -c focus_absolute=40 \
+    -c focus_absolute=30 \
     -c zoom_absolute=100
 
 # point OBS's camera source at the C920 by its stable path (run with OBS closed)
