@@ -90,3 +90,18 @@ sudo udevadm control --reload-rules
 
 # check after replugging the camera or rebooting
 v4l2-ctl -d /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0 --list-ctrls | grep -E 'auto|exposure|focus|white|power|gain'
+
+# camera stutter (every 3rd frame duplicated) came from sharing a USB 2.0 hub with the MOTU M2
+# the C920 must not sit on the same bus as the M2; it should be alone on Bus 003 (usb 3-x)
+lsusb -t
+v4l2-ctl --list-devices
+fuser -v "$(readlink -f /dev/v4l/by-id/usb-046d_HD_Pro_Webcam_C920-video-index0)"
+
+# after replugging, OBS loses the camera: reselect the device in the source properties, then rerun the settings script
+
+# find duplicated camera frames in a stacked recording (values near 0 are repeats), here 4:15 to 4:30
+in="$HOME/recording.mp4"
+ffmpeg -v error -ss 255 -i "$in" -t 15 -an \
+  -vf "crop=1920:1080:0:1440,scale=480:-1,format=gray,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=cam.txt" \
+  -f null -
+paste -d' ' <(grep -o 'pts_time:[0-9.]*' cam.txt | cut -d: -f2) <(grep -o 'YAVG=[0-9.]*' cam.txt | cut -d= -f2) | awk '$2 < 0.05'
